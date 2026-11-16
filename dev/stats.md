@@ -7,7 +7,7 @@
 - 按本地日期存毫秒 `state.studyMs`（总数）；攒几秒写一次盘，切后台 / `pagehide` 时补写——**只在有未存时长时写**，否则会覆盖别处写入的 localStorage。
 - 在复习词表上（`reviewing`）计入的那段**另外**加进 `state.revMs`，背单词 = 总数 − 复习。`studyMs` 保持总数，是为了没升级的设备照常显示总时长；复习上线（2026-11-08）到拆分前的复习时长已混在总数里，算作背单词。
 - 「划掉 N 词」不另存：`marksByDay()` 从 `state.marks` 的时间戳现算（同步来的也算，取消划线和迁移来的 `t=0` 不算）。
-- 「复习划掉 N 词」记在 `state.revLog`：`{"单词|日期": {v, t}}`，复习里划线写 `v:1`、取消写 `v:0`（键用当初划线那天）；按天数 `v=1` 的键（`revMarksByDay()`）。老存档首次启动时按 `reviews`（`n≥1` 且没 `f`）和 `revMarks` 补一份；同步拉来旧版设备写的 `rev` 也补。键是确定的，几台设备各补一份不会重复计数。
+- 「复习划掉 N 词」记在 `state.revLog`：`{"单词|日期": {v, t}}`，复习里划线写 `v:1`、取消写 `v:0`（键用当初划线那天）；按天数 `v=1` 的键（`revMarksByDay()`）。它同时是复习通过次数的唯一来源（[review.md](review.md)）。没有 `revLog` 的老存档首次启动时按旧 `reviews`（`n≥1` 且没 `f`）和 `revMarks` 补一份，键是确定的，几台设备各补一份不会重复计数。
 - 多端：显示的时长 = 本机 `studyMs` + 其他设备 `studyOthers`，复习同理 `revMs` + `revOthers`（[sync.md](sync.md)）。
 
 ## 显示

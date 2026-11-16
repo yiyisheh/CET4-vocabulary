@@ -62,7 +62,7 @@
 | `revealed` | 自测已解开的词 `{单词:1}`，只有「重置」清空 |
 | `keysV` | 2 = `marks`/`revealed` 已按单词存（[sync.md](sync.md#身份键按单词不按序号)） |
 | `poolMode` `poolSize` `poolLow` `poolMax` `shuffle` | 状态池（[pool.md](pool.md)） |
-| `reviews` `reviewDays` `reviewPass` `reviewFailReset` `revList` `revMarks` | 复习（[review.md](review.md)）；`reviews` 【同步】 |
+| `reviewDays` `reviewPass` `reviewFailReset` `revList` `revMarks` `revLog` `revResets` `masters` | 复习（[review.md](review.md)）；`revLog` `revResets` `masters` 【同步】 |
 | `removeMarked` | 去掉已划掉的词（重置生效） |
 | `selftest` `maskExTrans` `showEx` | 自测、例句中文随卡片遮、显示例句 |
 | `mode` `cols` `fontScale` `spacing` `divider` `markStyle` `counters` | 翻页方式（`h` 左右 / `v` 上下）、栏数、字号、间距、分界线、划线样式、累计小标间隔 |

@@ -676,15 +676,15 @@ window.LEGACY_V1 = __LEGACY_V1__;
     revOthers:{},                 // 其他设备的复习时长，同 studyOthers
     studyStrict:true,             // 只统计状态池 + 自测都开着时的时长（默认开）。【本地】
     browseAnchor:1,               // 「全部词表」的阅读位置（与背诵页的 anchor 分开）。【本地】
-    reviews:{},                   // 复习记录 {单词:{n:复习通过次数, t:上次复习时间戳}}，「重置」时记入。【同步】kind "rev"
     reviewDays:7,                 // 划线（或上次复习）满几天才进复习。【本地】
     reviewPass:2,                 // 复习通过几次归入熟练库（不再复习）。【本地】
-    reviewFailReset:true,         // 复习「重置」时本轮没划掉的词通过次数清零（reviews[词].f=1 仍到期）。【本地】
+    reviewFailReset:true,         // 复习「重置」时本轮没划掉的词通过次数清零（记进 revResets，仍到期）。【本地】
     revList:null,                 // 冻结的复习词表（rank，按划线时间先后），和 list 一样只有「重置」改。【本地】
-    revMarks:{},                  // 本轮复习里划掉的词 {单词:划线时间戳}，下次「重置」记入 reviews 后清空。【本地】
-    revMaster:{},                 // 其中长按标成「熟练」的词 {单词:1}（revMarks 的子集），「重置」时 n 直接记成 reviewPass。【本地】
+    revMarks:{},                  // 本轮复习里划掉的词 {单词:划线时间戳}（显示用、「重置」时找出没划的词），「重置」后清空。【本地】
+    revLog:null,                  // 复习里划掉的记录 {"单词|YYYY-MM-DD":{v:1/0,t}}：通过次数就是数它（见 revInfo），统计也用它。【同步】kind "rlog"
+    revResets:null,               // 没记住被清零的时间 {单词:时间戳}：这之前的划掉记录不算。【同步】kind "rreset"
+    masters:null,                 // 标熟练的词 {单词:{v:1/0,t}}：独立于通过次数，永远算熟练库。【同步】kind "master"
     revAnchor:1,                  // 复习页的阅读位置。【本地】
-    revLog:null,                  // 复习里划掉的记录 {"单词|YYYY-MM-DD":{v:1/0,t}}，统计「复习」按天计数用。【同步】kind "rlog"
     deviceId:"",                  // 本机随机 id，用来区分各设备的时长行。【本地】
     keysV:1                       // 1 = marks/revealed keyed by rank (old); 2 = keyed by word (see migrateKeys)
   };
@@ -697,17 +697,34 @@ window.LEGACY_V1 = __LEGACY_V1__;
   if(!state.revealed) state.revealed={};
   if(!state.studyMs || typeof state.studyMs!=="object") state.studyMs={};
   if(!state.studyOthers || typeof state.studyOthers!=="object") state.studyOthers={};
-  if(!state.reviews || typeof state.reviews!=="object") state.reviews={};
   if(!state.revMarks || typeof state.revMarks!=="object") state.revMarks={};
-  if(!state.revMaster || typeof state.revMaster!=="object") state.revMaster={};
   if(!state.revMs || typeof state.revMs!=="object") state.revMs={};
   if(!state.revOthers || typeof state.revOthers!=="object") state.revOthers={};
-  if(!state.revLog || typeof state.revLog!=="object"){   // 老存档：按已有的复习记录补一份（键是确定的，多台设备各补一份也不会重复计数）
+  // 旧版存档的 reviews {单词:{n:通过次数, t, f?}}、revMaster {单词:1}：迁移成 revLog / revResets / masters 后删掉，
+  // 以后通过次数只从 revLog 数（dev/review.md）。
+  var _oldRev=(state.reviews && typeof state.reviews==="object") ? state.reviews : {}, _w2, _rr;
+  if(!state.revLog || typeof state.revLog!=="object"){   // 更老的存档没有 revLog：按 reviews 补一份（键是确定的，多台设备各补一份也不会重复计数）
     state.revLog={};
-    for(var _w2 in state.reviews){ var _rr=state.reviews[_w2];
+    for(_w2 in _oldRev){ _rr=_oldRev[_w2];
       if(_rr && _rr.n>0 && !_rr.f && _rr.t>0) state.revLog[_w2+"|"+dayKey(new Date(_rr.t))]={v:1,t:_rr.t}; }
     for(_w2 in state.revMarks) state.revLog[_w2+"|"+dayKey(new Date(state.revMarks[_w2]))]={v:1,t:state.revMarks[_w2]};
   }
+  if(!state.revResets || typeof state.revResets!=="object"){
+    state.revResets={};
+    for(_w2 in _oldRev){ _rr=_oldRev[_w2]; if(_rr && _rr.f && _rr.t>0) state.revResets[_w2]=_rr.t; }   // 旧的 f=1：t 就是清零时间
+  }
+  if(!state.masters || typeof state.masters!=="object"){
+    // 以前标熟练是把 n 直接写成 reviewPass。正常通过一次 n+1、也记一天 revLog；
+    // n 比 revLog 里划掉过的天数还多 = 当时是标熟练一步跳上去的。不看 t：先点划、后长按的词，t 是更早的点划时间。
+    state.masters={};
+    var _days={};
+    for(var _k in state.revLog) if(state.revLog[_k] && state.revLog[_k].v===1){
+      _w2=_k.slice(0,_k.lastIndexOf("|")); _days[_w2]=(_days[_w2]||0)+1; }
+    for(_w2 in _oldRev){ _rr=_oldRev[_w2];
+      if(_rr && !_rr.f && _rr.n>(_days[_w2]||0)) state.masters[_w2]={v:1,t:_rr.t}; }
+    for(_w2 in (state.revMaster||{})) if(own(state.revMarks,_w2)) state.masters[_w2]={v:1,t:state.revMarks[_w2]};   // 本轮已长按、还没「重置」的
+  }
+  delete state.reviews; delete state.revMaster;
   if(!(state.reviewDays>=0)) state.reviewDays=7;
   if(!(state.reviewPass>=1)) state.reviewPass=2;
   if(typeof state.reviewFailReset!=="boolean") state.reviewFailReset=true;
@@ -779,7 +796,7 @@ window.LEGACY_V1 = __LEGACY_V1__;
   function entryMarked(el){ return revEntry(el) ? revMarked(el.dataset.word) : marked(el.dataset.word); }
   function entryHTML(e, look){
     var plain=look||browseAll, rv=!plain&&reviewing;
-    var h='<div class="entry'+((rv?revMarked(e.word):marked(e.word))?" marked":"")+(rv&&own(state.revMaster,e.word)?" master":"")+'" data-rank="'+e.rank+'" data-word="'+esc(e.word)+'">';
+    var h='<div class="entry'+((rv?revMarked(e.word):marked(e.word))?" marked":"")+(rv&&isMaster(e.word)?" master":"")+'" data-rank="'+e.rank+'" data-word="'+esc(e.word)+'">';
     // 乱序词表不显示序号（空的 .num 仍留着：划线横线和左侧空白的划词热区照旧）
     h+='<div class="headline"><span class="num" data-act="mark">'+(rv?revPos[e.rank]+'.</span> ':state.listShuffled&&!plain?'</span>':e.rank+'.</span> ')
       +'<span class="hw" data-act="syl" data-orig="'+esc(e.word)+'" data-syl="'+esc(e.syl||e.word)+'">'+esc(e.word)+'</span>';
@@ -910,44 +927,54 @@ window.LEGACY_V1 = __LEGACY_V1__;
   }
 
   // ---- 复习：划掉的词隔几天再拿出来过一遍 ----
-  // 一个划掉的词「到期」= 划线时间和上次复习时间里较晚的那天，距今满 reviewDays 个自然日；
-  // 通过 reviewPass 次（reviews[词].n）就进熟练库，不再复习。复习词表按划线时间先后排，序号就是这个顺序。
-  // 和背诵词表同一套刷新纪律：revList 只在复习页的「重置」时重建；复习里划线只记进 revMarks，
-  // 「重置」时才逐词 n+1、t=当时划线的时间（commitReview），所以划完不会当场消失。
-  // 长按划线区标成「熟练」的词（revMaster）：「重置」时 n 直接记成 reviewPass，归入熟练库。
-  // 「没记住就从 0 重新算」开着时，本轮没划掉的词记成 {n:0, t:重置时间, f:1}：f=1 表示仍然到期，
-  // t 跟着更新只是为了让这次清零能按「最新为准」同步出去（云端 v=-1 表示 f）。
+  // 唯一的事实是 revLog（复习里每次划掉的记录）+ revResets（没记住被清零的时间）+ masters（标熟练）。
+  // 通过次数不另存：= 最近一次清零之后、在复习里划掉的记录条数（revInfo）。
+  // 一个划掉的词「到期」= 划线时间和最后一条复习记录里较晚的那天，距今满 reviewDays 个自然日；
+  // 通过 reviewPass 次、或者标了熟练，就进熟练库，不再复习。复习词表按划线时间先后排，序号就是这个顺序。
+  // 和背诵词表同一套刷新纪律：revList 只在复习页的「重置」时重建，所以划完不会当场消失。
+  // 「没记住就从 0 重新算」开着时，「重置」把本轮没划掉的词记进 revResets：之前的记录作废，仍然到期。
   function midnight(t){ var d=new Date(t); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
-  function revInfo(word){ return (own(state.reviews,word) && state.reviews[word]) || {n:0, t:0}; }
-  function revStatus(word){                           // null 没划掉 | "done" 熟练库 | "due" 到期 | "wait" 未到期
+  function revRecords(){                              // {单词:[复习里划掉的时间,...]}，从 revLog 现算
+    var m={}, k, r, w;
+    for(k in state.revLog){ r=state.revLog[k]; if(!r || r.v!==1) continue;
+      w=k.slice(0,k.lastIndexOf("|")); (m[w]=m[w]||[]).push(r.t||0); }
+    return m;
+  }
+  function revInfo(word, recs){                       // -> {n: 清零后的划掉记录数, t: 最后一条记录（或清零）的时间, f: 清零后还没划过}
+    var z=own(state.revResets,word) ? state.revResets[word] : 0, n=0, t=0;
+    (own(recs,word) ? recs[word] : []).forEach(function(x){ if(x>z){ n++; if(x>t) t=x; } });
+    return {n:n, t:Math.max(t,z), f:z>0 && n===0};
+  }
+  function isMaster(word){ var m=own(state.masters,word) && state.masters[word]; return !!(m && m.v===1); }
+  function revStatus(word, recs){                     // null 没划掉 | "done" 熟练库 | "due" 到期 | "wait" 未到期
     if(!marked(word)) return null;
-    var r=revInfo(word);
+    if(isMaster(word)) return "done";
+    var r=revInfo(word, recs);
     if(r.n>=state.reviewPass) return "done";
     if(r.f) return "due";                             // 上一轮没记住、被清零的词：不等间隔
-    var base=Math.max(state.marks[word].t||0, r.t||0);
+    var base=Math.max(state.marks[word].t||0, r.t);
     return Math.round((midnight(Date.now())-midnight(base))/86400000)>=state.reviewDays ? "due" : "wait";
   }
   function revCounts(){
-    var c={due:0, wait:0, done:0}, s;
-    for(var i=0;i<DATA.length;i++){ s=revStatus(DATA[i].word); if(s) c[s]++; }
+    var c={due:0, wait:0, done:0, master:0}, s, recs=revRecords();
+    for(var i=0;i<DATA.length;i++){ s=revStatus(DATA[i].word, recs); if(s) c[s]++; if(s==="done" && isMaster(DATA[i].word)) c.master++; }
     return c;
   }
   function buildRevList(){
-    var due=DATA.filter(function(e){ return revStatus(e.word)==="due"; });
+    var recs=revRecords(), due=DATA.filter(function(e){ return revStatus(e.word, recs)==="due"; });
     due.sort(function(a,b){ return (state.marks[a.word].t||0)-(state.marks[b.word].t||0) || a.rank-b.rank; });
     state.revList=due.map(function(e){ return e.rank; });
     state.revAnchor=state.revList[0]||1; save();
   }
-  function commitReview(){                            // -> {pass: 记入通过的词数, fail: 清零的词数}
-    var n=0, f=0, now=Date.now(), w, r;
-    for(w in state.revMarks){ if(!marked(w)) continue;   // 复习后又在别处取消了划线：这次不算
-      r=revInfo(w); state.reviews[w]={n:own(state.revMaster,w) ? state.reviewPass : r.n+1, t:state.revMarks[w]}; n++; }
+  function commitReview(){                            // -> {pass: 本轮记住的词数, fail: 清零的词数}
+    var n=0, f=0, now=Date.now(), recs=revRecords(), w, r;
+    for(w in state.revMarks) if(marked(w)) n++;      // 划掉时已记进 revLog，这里只数一下
     if(state.reviewFailReset) (state.revList||[]).forEach(function(rank){
       var e=byRank[rank]; if(!e) return; w=e.word;
-      if(own(state.revMarks,w) || !marked(w)) return;
-      r=revInfo(w); if(r.n>0 || !r.f){ state.reviews[w]={n:0, t:now, f:1}; f++; } });
-    state.revMarks={}; state.revMaster={};
-    if(n||f) scheduleSync();
+      if(own(state.revMarks,w) || !marked(w) || isMaster(w)) return;
+      r=revInfo(w, recs); if(!r.f){ state.revResets[w]=now; f++; } });   // 已经是清零状态的不再写，免得白同步一次
+    state.revMarks={};
+    if(f) scheduleSync();
     return {pass:n, fail:f};
   }
 
@@ -1310,7 +1337,8 @@ window.LEGACY_V1 = __LEGACY_V1__;
     if(act==="mark" && revEntry(entry)){               // 复习页：只记本轮复习，不动全库划线
       var on=!revMarked(word), now=Date.now();
       if(on){ state.revMarks[word]=now; state.revLog[word+"|"+dayKey()]={v:1,t:now}; }
-      else { state.revLog[word+"|"+dayKey(new Date(state.revMarks[word]))]={v:0,t:now}; delete state.revMarks[word]; delete state.revMaster[word]; }
+      else { state.revLog[word+"|"+dayKey(new Date(state.revMarks[word]))]={v:0,t:now}; delete state.revMarks[word];
+        if(isMaster(word)) state.masters[word]={v:0,t:now}; }          // 连熟练一起取消
       entry.classList.toggle("marked", on); entry.classList.remove("master");
       tEntry((on?"复习记住 %":"复习取消划线 %"), word, entry);
       save(); scheduleSync(); return;
@@ -1346,7 +1374,7 @@ window.LEGACY_V1 = __LEGACY_V1__;
     return !!r && ev.clientY<=r.bottom && ev.clientX<r.left;
   }
   // 复习页：长按划线区（序号或它前面的空白）state.longPressMs（0.3–0.75 秒，复习页可调）= 人工标成「熟练」——深一点的横线，
-  // 「重置」时通过次数直接记成 reviewPass。已划的词也可以长按改成熟练；点一下照旧是取消划线。
+  // 当场记进 masters，从此永远在熟练库。已划的词也可以长按改成熟练；点一下照旧是取消划线（连熟练一起取消）。
   // 长按触发后松手的那次 click 要吞掉，否则会马上又取消。
   var lpTO=null, lpX=0, lpY=0, lpFired=false;
   pagesEl.addEventListener("pointerdown", function(ev){
@@ -1358,7 +1386,7 @@ window.LEGACY_V1 = __LEGACY_V1__;
     lpTO=setTimeout(function(){ lpTO=null; lpFired=true;
       var word=entry.dataset.word, now=Date.now();
       if(!revMarked(word)){ state.revMarks[word]=now; state.revLog[word+"|"+dayKey()]={v:1,t:now}; }
-      state.revMaster[word]=1;
+      state.masters[word]={v:1,t:now};
       entry.classList.add("marked","master");
       if(navigator.vibrate) navigator.vibrate(15);
       tEntry("复习长按标为熟练 %", word, entry);
@@ -1603,10 +1631,10 @@ window.LEGACY_V1 = __LEGACY_V1__;
     swRevFail.classList.toggle("on", state.reviewFailReset);
     rgLp.value=state.longPressMs; vLp.textContent=(state.longPressMs/1000)+" 秒";
     var rn=(state.revList||[]).length, rk=0, rm=0, w;
-    for(w in state.revMarks) if(marked(w)){ rk++; if(own(state.revMaster,w)) rm++; }
+    for(w in state.revMarks) if(marked(w)){ rk++; if(isMaster(w)) rm++; }
     reviewBtn.textContent=rn ? "开始复习 · "+rn+" 词" : "开始复习（暂无到期）";
-    revProgEl.innerHTML="本轮 <b>"+rn+"</b> 词"+(rk?" · 已记住 <b>"+rk+"</b>"+(rm?"（其中标熟练 "+rm+"）":"")+"（点「重置」记入）":"")
-      +"<br>现在到期 <b>"+c.due+"</b> · 未到期 "+c.wait+" · 熟练库 <b>"+c.done+"</b>";
+    revProgEl.innerHTML="本轮 <b>"+rn+"</b> 词"+(rk?" · 已记住 <b>"+rk+"</b>"+(rm?"（其中标熟练 "+rm+"）":""):"")
+      +"<br>现在到期 <b>"+c.due+"</b> · 未到期 "+c.wait+" · 熟练库 <b>"+c.done+"</b>"+(c.master?"（其中标熟练 "+c.master+"）":"");
   }
   function syncSettings(){
     renderPool();
@@ -1741,12 +1769,12 @@ window.LEGACY_V1 = __LEGACY_V1__;
   document.getElementById("btn-revmenu").addEventListener("click", openRevMenu);
   document.getElementById("revmenu-back").addEventListener("click", function(){ nav.close("revmenu"); });
   reviewBtn.addEventListener("click", enterReview);
-  // 复习的「重置」：结算本轮（划掉的 n+1；开了「没记住就从 0 重新算」则没划掉的清零），重盖复习词的遮蔽，按到期重建复习词表
+  // 复习的「重置」：结算本轮（开了「没记住就从 0 重新算」则没划掉的清零），重盖复习词的遮蔽，按到期重建复习词表
   document.getElementById("revreset").addEventListener("click", function(){
     var old=state.revList||[], c=commitReview();
     buildRevList();
     old.concat(state.revList).forEach(function(r){ var e=byRank[r]; if(e) delete state.revealed[e.word]; });
-    tEv("复习重置：记入通过 "+c.pass+" 词"+(c.fail ? "，清零 "+c.fail+" 词" : "")+"，新一轮复习 "+state.revList.length+" 词");
+    tEv("复习重置：本轮记住 "+c.pass+" 词"+(c.fail ? "，清零 "+c.fail+" 词" : "")+"，新一轮复习 "+state.revList.length+" 词");
     save(); enterReview(); });
   document.getElementById("start").addEventListener("click", enterReading);
   document.getElementById("reset").addEventListener("click", function(){
@@ -2335,7 +2363,7 @@ window.LEGACY_V1 = __LEGACY_V1__;
       .then(function(rows){
         // 划线两种行（dev/sync.md）：kind "w" = 按单词（新）；kind "mark" = 按旧序号（旧版设备写的，经 LEGACY_V1 翻译）。
         // 两者按单词合并取最新；本地较新时两种都写回——旧版设备只认 "mark"，双写让它们照常同步。旧行只覆盖、不删除。
-        var rW={}, rL={}, rColors={}, rTime={}, rRtime={}, rRev={}, rLog={}, k, w;
+        var rW={}, rL={}, rColors={}, rTime={}, rRtime={}, rLog={}, rReset={}, rMaster={}, k, w;
         function keep(map,key,row){ var t=Number(row.t); if(!own(map,key) || t>map[key].t) map[key]={v:row.v?1:0,t:t}; }
         rows.forEach(function(row){
           if(row.kind==="w") keep(rW,row.item,row);
@@ -2344,8 +2372,9 @@ window.LEGACY_V1 = __LEGACY_V1__;
           else if(row.kind==="time") rTime[row.item]=Number(row.t);
           else if(row.kind==="rtime") rRtime[row.item]=Number(row.t);
           else if(row.kind==="rlog") keep(rLog,row.item,row);
-          else if(row.kind==="rev"){ var rt=Number(row.t), rv=Number(row.v)||0;
-            if(!own(rRev,row.item) || rt>rRev[row.item].t) rRev[row.item]=rv<0 ? {n:0, t:rt, f:1} : {n:rv, t:rt}; } });
+          else if(row.kind==="master") keep(rMaster,row.item,row);
+          else if(row.kind==="rreset"){ var zt=Number(row.t); if(!(rReset[row.item]>=zt)) rReset[row.item]=zt; } });
+          // 旧版的 kind "rev"（存通过次数）不再读：通过次数从 rlog 数（dev/review.md）
         var changed=false, push=[], rm;
         [rW,rL].forEach(function(map){ for(k in map){ rm=map[k];
           if(!own(state.marks,k) || rm.t>state.marks[k].t){ state.marks[k]={v:rm.v,t:rm.t}; changed=true; } } });
@@ -2353,13 +2382,13 @@ window.LEGACY_V1 = __LEGACY_V1__;
         for(k in state.marks){ var lm=state.marks[k];
           if(!own(rW,k) || lm.t>rW[k].t) push.push({code:SYNC.code,kind:"w",item:k,v:lm.v,t:lm.t});
           if(own(legacyRank,k) && (!own(rL,k) || lm.t>rL[k].t)) push.push({code:SYNC.code,kind:"mark",item:String(legacyRank[k]),v:lm.v,t:lm.t}); }
-        // 复习记录：kind "rev"，item = 单词，v = 通过次数（-1 = 没记住被清零、仍到期），t = 上次复习时间；整条按 t 取最新
-        for(k in rRev) if(!own(state.reviews,k) || rRev[k].t>state.reviews[k].t){ state.reviews[k]=rRev[k]; changed=true;
-          // 旧版设备复习通过不写 rlog：按复习记录补一条（同一次通过的键相同，不会重复计数）
-          var lk=k+"|"+dayKey(new Date(rRev[k].t));
-          if(rRev[k].n>0 && !rRev[k].f && !own(state.revLog,lk) && !own(rLog,lk)) state.revLog[lk]={v:1,t:rRev[k].t}; }
-        for(k in state.reviews){ var lr=state.reviews[k];
-          if(!own(rRev,k) || lr.t>rRev[k].t) push.push({code:SYNC.code,kind:"rev",item:k,v:lr.f?-1:lr.n,t:lr.t}); }
+        // 没记住被清零：kind "rreset"，item = 单词，t = 清零时间，取最晚的
+        for(k in rReset) if(!(state.revResets[k]>=rReset[k])){ state.revResets[k]=rReset[k]; changed=true; }
+        for(k in state.revResets) if(!(rReset[k]>=state.revResets[k])) push.push({code:SYNC.code,kind:"rreset",item:k,v:1,t:state.revResets[k]});
+        // 标熟练：kind "master"，item = 单词，v = 1 标 / 0 取消，按 t 取最新（同划线）
+        for(k in rMaster) if(!own(state.masters,k) || rMaster[k].t>state.masters[k].t){ state.masters[k]=rMaster[k]; changed=true; }
+        for(k in state.masters){ var lmst=state.masters[k];
+          if(!own(rMaster,k) || lmst.t>rMaster[k].t) push.push({code:SYNC.code,kind:"master",item:k,v:lmst.v,t:lmst.t}); }
         for(k in rColors){ var hex="#"+k;
           if(state.customColors.indexOf(hex)<0 && !PRESETS.some(function(p){return p.c===hex;})){ state.customColors.push(hex); changed=true; } }
         state.customColors.forEach(function(hex){ var ck=hex.replace("#",""); if(!(ck in rColors)) push.push({code:SYNC.code,kind:"color",item:ck,v:1,t:Date.now()}); });

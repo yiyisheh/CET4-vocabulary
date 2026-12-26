@@ -1,16 +1,13 @@
 # 同义词辨析书
 
-把 1250 词里意思相近、容易混的词分成 207 组逐组讲。主菜单「同义词辨析」进入。
+从主菜单「同义词辨析」进入。书中按 207 组讲解容易混淆的近义词。辨析书独立于新版词卡，沿用原有分组和序号。
 
-| | 文件 |
+| 内容 | 文件 |
 |---|---|
-| 分组、词条、例句 | `synbook/四级高频词同义辨析.json` |
-| 每组正文 | `synbook/content/G001.md … G207.md`（G001 是手写范文） |
-| 模板（唯一源文件） | `web/synbook.html` |
-| 构建 | `scripts/build_synbook.py` → `docs/synbook.html` + 根目录 `synbook.html`（单文件版的同目录伴侣，gitignore） |
+| 分组与目录 | [data/synbook/四级高频词同义辨析.json](../data/synbook/四级高频词同义辨析.json) |
+| 每组正文 | [data/synbook/content/](../data/synbook/content/) 中的 G001.md 至 G207.md |
+| 页面模板 | [web/synbook.html](../web/synbook.html) |
 
-正文写于 2026-09，早于释义改成「只列真题义项」（[data.md](data.md)），个别组还讲到了真题里没出现的意思；JSON 里成员的 `gloss` / `example` 也是旧词表的，构建不读它们（只用分组、序号）。
+运行 `python3 scripts/build/build_synbook.py` 更新辨析书网页。使用[本地正式版](README.md#本地预览)检查 `docs/synbook.html` 中的目录、检索与返回按钮。
 
-**构建顺序**：先 `build_synbook.py` 再 `build_html.py`——书的字节计入网页版本哈希，文件名进 SW 预缓存，所以托管版离线可用；单文件版要同目录有 `synbook.html`。
-
-版式：一组一页、组内向下滚，有目录、弹出检索、跳页滑块（与主 app 同一套趋势逻辑）。目录、顶栏「目录」、检索结果都用 `jumpToPage()` **瞬移不动画**：手机上键盘收起时的视口变化会掐断平滑滚动、卡在两页中间；resize 后再对齐一次。
+每组占一页，组内可向下滚动。目录、检索结果和跳页滑块使用 `jumpToPage()` 直接定位，避免手机收起键盘时停在两页之间。视口大小变化后重新对齐整页。

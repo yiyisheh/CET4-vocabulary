@@ -11,7 +11,7 @@
 | 当前上界 | `poolMax` | 整个功能**唯一的状态**：只背 rank ≤ 它且没划掉的词 |
 | 池内乱序 | `shuffle` | 重置时把池内的词洗牌；新词仍按序号进入 |
 
-默认值见 `template.html` 的 `state`。
+默认值见 `web/js/state.js` 的 `state`。
 
 ## 机制
 

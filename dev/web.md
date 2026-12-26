@@ -1,6 +1,18 @@
-# 网页：`web/template.html`
+# 背单词网页
 
-一份 HTML 里放 CSS + JS，无框架、无前端构建。构建与两种产物形态见 [build.md](build.md)；音频、同步、状态池、统计各有专文，这里只讲界面骨架。
+`web/template.html` 定义页面结构和源码拼装顺序。每行 `@@include` 引用相对于 `web/` 的一个文件。`scripts/web_template.py` 在本地预览时按顺序展开这些行。所有 JS 片段共享同一个函数作用域，移动语句时要检查初始化顺序。
+
+| 改动 | 源文件 |
+|---|---|
+| 页面结构与样式 | `web/template.html`、`web/css/reader.css` |
+| 持久化与启动 | `web/js/state.js`、`init.js` |
+| 词条与分页 | `entries.js`、`pagination.js` |
+| 状态池与复习 | `pool.js`、`review.js` |
+| 点击、导航、设置、检索 | `interactions.js`、`navigation.js`、`settings.js`、`search.js` |
+| 播放、统计与同步 | `audio.js`、`stats.js`、`sync.js` |
+| 离线进度与更新 | `cache.js`、`pwa.js`、`web/pwa/sw.js` |
+
+按照[本地预览说明](README.md#本地预览)检查页面。无需额外的前端工具链。
 
 ## 文件结构
 
@@ -74,3 +86,7 @@
 | `dev` / `devH` | 开发者模式（波形面板）及其高度 |
 
 **改 state 结构要写迁移**，否则老用户存档读不出。现有迁移写在 state 定义之后（`marked→marks`、`showMarked→removeMarked`、`pool[]→poolMax`、rank 键→单词键、`skipMs` 越界钳位），照着写。
+
+## 词表换版与学习记录
+
+词卡的 `word` 是存档和音频的标识，区分大小写，例如 `us` 和 `US`。词头优先使用 `display`，例如 `U.S.`。更换词表时按 `bookOrder` 还原旧序号对应的词，旧版没有该字段时用 `LEGACY_V1`。阅读位置和本轮复习列表按单词映射，背诵列表按新顺序和原状态池范围重新生成。未入选的旧词仍保留其学习记录。

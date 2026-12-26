@@ -16,15 +16,18 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from web_template import read_template
+
 ROOT = Path(__file__).resolve().parents[2]
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 120
 OFF = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 
-tpl = (ROOT / "web" / "template.html").read_text()
-data = json.loads((ROOT / "intermediate" / "entries_full.json").read_text())
-slim = [{k: e[k] for k in
-         ("rank", "word", "syl", "uk", "us", "def", "ex_label", "ex", "root", "core", "phr")}
-        for e in data[OFF:OFF + N]]
+tpl = read_template(ROOT / "web")
+# Use only the published cards, so a clean checkout can run this test.
+published = (ROOT / "docs" / "index.html").read_text()
+data, _ = json.JSONDecoder().raw_decode(published.split("window.CET4 = ", 1)[1])
+slim = data[OFF:OFF + N]
 
 html = (tpl
         .replace("__DATA__", json.dumps(slim, ensure_ascii=False))

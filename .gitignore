@@ -10,10 +10,8 @@ __pycache__/
 archive/
 api-sk.json
 
-# 49MB 构建产物（单文件离线版，可由 scripts/build_html.py 重生成）；上线用的是 docs/index.html
-英语四级单词背诵.html
-
-# 同义词辨析书的单文件副本（scripts/build_synbook.py 产物）；上线用的是 docs/synbook.html
+# 本地离线版
+/英语四级单词背诵.html
 /synbook.html
 
 # 临时工作目录（截图/录屏/预览图等，不入库）
@@ -23,3 +21,23 @@ tmp/
 voice_samples/
 
 中考/
+
+# 词卡以网页、音频包和 PDF 发布，其他资料仅保留在本地。
+/data/*
+!/data/synbook/
+/publications/
+/scripts/analysis/
+/scripts/audio/
+/scripts/dataset/
+/scripts/build/*
+!/scripts/build/build_synbook.py
+/scripts/run.py
+/scripts/devtest/classify_ex_voice.py
+/requirements.txt
+/CET/
+/corpus/
+/intermediate/
+/output/
+/runs/
+/wordbook*.json*
+/phrasebook*.json*

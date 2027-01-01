@@ -2,6 +2,9 @@
   // shared by the reading pages and the search results (same entry markup)
   function entryClick(ev){
     var entry=ev.target.closest(".entry"); if(!entry) return;
+    // 拖选文字松手时也可能触发 click，保留选区，避免朗读或切换音节。
+    var selection=window.getSelection();
+    if(selection && !selection.isCollapsed && selection.containsNode(entry,true)) return;
     var rank=+entry.dataset.rank, word=entry.dataset.word;
     var a=ev.target.closest("[data-act]"), act=a?a.dataset.act:"speak";
     if(act==="none") return;

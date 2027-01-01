@@ -60,7 +60,7 @@
      roomier bottom padding stays for a comfortable tap. Negative side margins keep the text
      aligned with .def. Tap to read the sentence. */
   .ex{ font-size:calc(8.5pt*var(--fs)); line-height:1.45; margin:6px -6px 0; padding:1px 6px 5px;
-    border-radius:7px; cursor:pointer; -webkit-user-select:none; user-select:none; }
+    border-radius:7px; cursor:pointer; }
   .ex:active{ background:var(--panel); }
   /* running-total milestone: dark-gray small text on the divider between two words, left-aligned. */
   .milestone{ text-align:left; color:var(--sub); font-weight:600;
